@@ -46,8 +46,10 @@ hypoStage:
   #   # Login of a dedicated bot behind apiToken. Leave unset with a personal token.
   #   botLogin: hypostage-bot
   agents:
-    # Local Ollama. Install Ollama, run `ollama pull qwen2.5:7b`, then start the backend.
-    # Review with AI and Suggest plan with AI call this model. No API key.
+    # Local Ollama. No API key. Install Ollama, leave `ollama serve` running,
+    # and finish `ollama pull qwen2.5:7b` before the first click (`ollama list` must show that name).
+    # Health `ready: true` does not check the download. The first plan can take about a minute
+    # and is allowed up to 2 minutes. Review with AI and Suggest plan with AI call this model.
     # Pull-request analysis stays off until `enabled` is true and GitHub is set above.
     # A hosted model (Anthropic and others) is the commented block in app-config.production.yaml.
     enabled: false

@@ -390,13 +390,21 @@ hypoStage:
       checkOnSave: false
 ```
 
-**4. Start Ollama and download the model** named in that block:
+**4. Install Ollama and download the model before you click either button.** The health check does not do this. `coach.ready` and `planner.ready` become true from the config alone, so the buttons show even when the model file is missing. A click then fails in under a second with "The plan designer model failed to answer".
+
+```bash
+brew install ollama
+ollama serve
+```
+
+Leave that process running. In a second terminal, wait until the download finishes (a few GB), then confirm the name matches `modelId`:
 
 ```bash
 ollama pull qwen2.5:7b
+ollama list
 ```
 
-Leave the Ollama server running (`ollama serve` if it is not already).
+`ollama list` must include `qwen2.5:7b`. A different name in the list will not be called.
 
 **5. Restart the backend.** The module reads this config only at startup. On first start it creates the `agent_*` tables in the HypoStage database you already configured.
 
@@ -406,9 +414,9 @@ Leave the Ollama server running (`ollama serve` if it is not already).
 curl -s http://localhost:7007/api/hypo-stage/agents/health
 ```
 
-`coach.ready` and `planner.ready` are `true`. A 404 means step 2 did not register the module. `coach.enabled: true` with `coach.ready: false` means `defaultModel` does not match a `models` key, or that key is not `provider: ollama`.
+`coach.ready` and `planner.ready` are `true`. That only means the config names a callable model. It does not mean step 4 finished. A 404 means step 2 did not register the module. `coach.enabled: true` with `coach.ready: false` means `defaultModel` does not match a `models` key, or that key is not `provider: ollama`.
 
-**7. Open the app you already have** at `/hypo-stage`. **Create New Hypothesis** shows **Review with AI**. A saved hypothesis shows **Suggest plan with AI** under Technical Planning. Those buttons call Ollama when you click them. Nothing else on the page changes until you turn on a GitHub flow below.
+**7. Open the app you already have** at `/hypo-stage`. **Create New Hypothesis** shows **Review with AI**. A saved hypothesis shows **Suggest plan with AI** under Technical Planning. Those buttons call Ollama when you click them. Leave the dialog open: the first plan often takes about a minute while the model loads, and the request is allowed up to 2 minutes. "The plan designer took too long to answer" means it hit that limit. Nothing else on the page changes until you turn on a GitHub flow below.
 
 PostgreSQL is required only for the job queue (pull requests and issues). The coach and the plan designer also run on SQLite. The queue stays idle while `agents.enabled` and the issue flags are false.
 

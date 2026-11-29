@@ -11,7 +11,8 @@ import { buildPlannerPrompt, ComponentInfo, PLANNER_SYSTEM_PROMPT } from './prom
 import { PlanProposalOutputSchema } from './schemas';
 import { StrategyProfileName, strategyProfile } from './strategy';
 
-export const PLANNER_TIMEOUT_MS = 45_000;
+/** Matches the shared model-call limit. A local 7B model often needs more than a minute. */
+export const PLANNER_TIMEOUT_MS = 120_000;
 
 export interface PlannerDeps {
   knex: Knex;

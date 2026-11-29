@@ -96,7 +96,14 @@ This is the same path as the recorded example: the hypothesis coach on create, t
 
 ### 1. Turn the two features on
 
-Ollama is the option that does not call a paid API. With Ollama running and a model pulled (`ollama pull qwen2.5:7b`):
+Ollama is the option that does not call a paid API. Install it, leave `ollama serve` running, and download the model named below before the first click. Wait until the pull finishes, then check the name:
+
+```bash
+ollama pull qwen2.5:7b
+ollama list
+```
+
+`ollama list` must show `qwen2.5:7b`. The health check does not look at that list. `ready: true` only means the config names an Ollama model, so the buttons appear even when the file is missing. A click then fails at once with "The plan designer model failed to answer".
 
 ```yaml
 hypoStage:
@@ -135,7 +142,7 @@ A paid provider works the same way. Set that provider's `apiKey`, point `default
 ### 3. Ask for a technical plan
 
 1. Open the hypothesis you just saved.
-2. In **Technical Planning**, click **Suggest plan with AI**.
+2. In **Technical Planning**, click **Suggest plan with AI** once. Leave the dialog on "Designing a plan…". The first answer on a laptop often takes about a minute, and the request is allowed up to 2 minutes. Clicking again starts another call.
 3. The dialog shows a strategy for medium uncertainty and medium impact, then concrete actions. In the recording those are a **Spike** (load test for 1000 requests per second and 200 ms, including TLS) and a **Modularization** (split the security filter chain).
 4. For each action choose **Add**, **Edit before adding**, or **Dismiss**. **Add** creates the planning through the normal HypoStage API. **Generate again** asks the model for another proposal. **Close** leaves existing plannings unchanged.
 
@@ -364,7 +371,7 @@ The PR and issue agents later use this evidence to recognise when work carries o
 
 **Possible outcomes.** A strategy chip, a short reading of the assessment, warnings (e.g. no action reduces uncertainty in the first iteration although the strategy asks for it), and action cards with type, goal, iteration and target date, component, expected outcome and rationale. Per action: **Add** (creates the planning), **Edit before adding** (opens the pre-filled form) or **Dismiss**. **Generate again** asks for a new proposal; existing plannings are never proposed again.
 
-**When nothing happens.** *"Add at least one entity reference"* → edit the hypothesis first. Requests are limited to 10 per user every 10 minutes and time out after about 45 seconds.
+**When nothing happens.** *"Add at least one entity reference"* → edit the hypothesis first. *"The plan designer model failed to answer"* within a second → `ollama list` does not contain the configured `modelId`, or `ollama serve` is not running. *"The plan designer took too long to answer"* → the model was still writing when the 2 minute limit ended. Requests are limited to 10 per user every 10 minutes.
 
 ### Issue triage
 
