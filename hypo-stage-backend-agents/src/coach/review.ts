@@ -9,7 +9,8 @@ import { guardReview, HypothesisReview } from './guardrails';
 import { buildCoachPrompt, COACH_SYSTEM_PROMPT, CoachInput } from './prompts';
 import { HypothesisReviewOutputSchema } from './schemas';
 
-export const COACH_TIMEOUT_MS = 20_000;
+/** Matches the shared model-call limit. A local 7B model often needs more than 20 seconds. */
+export const COACH_TIMEOUT_MS = 120_000;
 
 export interface CoachDeps {
   knex: Knex;

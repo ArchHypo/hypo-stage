@@ -416,7 +416,7 @@ curl -s http://localhost:7007/api/hypo-stage/agents/health
 
 `coach.ready` and `planner.ready` are `true`. That only means the config names a callable model. It does not mean step 4 finished. A 404 means step 2 did not register the module. `coach.enabled: true` with `coach.ready: false` means `defaultModel` does not match a `models` key, or that key is not `provider: ollama`.
 
-**7. Open the app you already have** at `/hypo-stage`. **Create New Hypothesis** shows **Review with AI**. A saved hypothesis shows **Suggest plan with AI** under Technical Planning. Those buttons call Ollama when you click them. Leave the dialog open: the first plan often takes about a minute while the model loads, and the request is allowed up to 2 minutes. "The plan designer took too long to answer" means it hit that limit. Nothing else on the page changes until you turn on a GitHub flow below.
+**7. Open the app you already have** at `/hypo-stage`. **Create New Hypothesis** shows **Review with AI**. A saved hypothesis shows **Suggest plan with AI** under Technical Planning. Those buttons call Ollama when you click them. Leave the dialog open: the first review or plan often takes about a minute while the model loads, and either request is allowed up to 2 minutes. "Took too long to answer" means it hit that limit. Nothing else on the page changes until you turn on a GitHub flow below.
 
 PostgreSQL is required only for the job queue (pull requests and issues). The coach and the plan designer also run on SQLite. The queue stays idle while `agents.enabled` and the issue flags are false.
 

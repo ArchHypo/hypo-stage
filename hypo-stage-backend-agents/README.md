@@ -82,7 +82,7 @@ hypoStage:
 
 PR analysis and the GitHub issue flows additionally need a token, a webhook and the repositories to analyze.
 
-Download that model and leave Ollama running before either button. `ollama pull qwen2.5:7b`, then `ollama list` must include `qwen2.5:7b`. Restart the backend. `GET /api/hypo-stage/agents/health` reports each flag and whether that flow is `ready`. `ready: true` for Ollama means the config names the model, not that the file is installed. The screen renders a button or tab only when `ready` is true, so a flag without a callable model, a GitHub token, a webhook secret, or the PostgreSQL queue stays hidden. The first plan can take about a minute and is allowed up to 2 minutes. Then:
+Download that model and leave Ollama running before either button. `ollama pull qwen2.5:7b`, then `ollama list` must include `qwen2.5:7b`. Restart the backend. `GET /api/hypo-stage/agents/health` reports each flag and whether that flow is `ready`. `ready: true` for Ollama means the config names the model, not that the file is installed. The screen renders a button or tab only when `ready` is true, so a flag without a callable model, a GitHub token, a webhook secret, or the PostgreSQL queue stays hidden. The first review or plan can take about a minute and is allowed up to 2 minutes. Then:
 
 1. **Create New Hypothesis** → **Review with AI** → use a rewrite → save.
 2. Open the hypothesis → **Technical Planning** → **Suggest plan with AI** → **Add** an action.

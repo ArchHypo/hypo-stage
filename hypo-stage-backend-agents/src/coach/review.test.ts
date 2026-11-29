@@ -3,7 +3,7 @@ import { MockLanguageModelV3 } from 'ai/test';
 import { mockServices } from '@backstage/backend-test-utils';
 import { createTestDatabase, testConfig } from '../__testUtils__/fixtures';
 import { statementHash } from '../store/reviews';
-import { CoachTimeoutError, reviewHypothesis } from './review';
+import { COACH_TIMEOUT_MS, CoachTimeoutError, reviewHypothesis } from './review';
 
 describe('reviewHypothesis', () => {
   let knex: Knex;
@@ -23,7 +23,8 @@ describe('reviewHypothesis', () => {
     await knex.destroy();
   });
 
-  it('records timeouts as failed reviews and throws CoachTimeoutError', async () => {
+  it('gives a local model two minutes and records a timeout as a failed review', async () => {
+    const timeout = jest.spyOn(AbortSignal, 'timeout');
     const model = new MockLanguageModelV3({
       doGenerate: async () => {
         throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
@@ -38,9 +39,16 @@ describe('reviewHypothesis', () => {
       ),
     ).rejects.toBeInstanceOf(CoachTimeoutError);
 
+    expect(COACH_TIMEOUT_MS).toBe(120_000);
+    expect(timeout).toHaveBeenCalledWith(COACH_TIMEOUT_MS);
     const row = await knex('agent_hypothesis_reviews').first();
-    expect(row).toMatchObject({ status: 'failed', trigger: 'save', hypothesis_id: null });
-    expect(row.error).toMatch(/timed out/);
+    expect(row).toMatchObject({
+      status: 'failed',
+      trigger: 'save',
+      hypothesis_id: null,
+      error: `timed out after ${COACH_TIMEOUT_MS} ms`,
+    });
     expect(row.statement_hash).toBe(statementHash(' the system must PROCESS 1000 requests per second'));
+    timeout.mockRestore();
   });
 });

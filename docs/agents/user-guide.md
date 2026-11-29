@@ -133,7 +133,7 @@ A paid provider works the same way. Set that provider's `apiKey`, point `default
 1. Open **Create New Hypothesis** (`/hypo-stage/create-hypothesis`).
 2. Select the component `component:default/api-gateway`.
 3. Paste a statement that reads like a requirement, for example: `The new gateway will be fast, secure and cheaper to run than the old one`.
-4. Click **Review with AI**. The coach reports that the statement needs work: it is not yet falsifiable, it bundles performance, security, and cost, and words such as "fast" and "cheaper" have no measure.
+4. Click **Review with AI** once and leave it running. The first answer on a laptop often takes about a minute, and the request is allowed up to 2 minutes. The coach reports that the statement needs work: it is not yet falsifiable, it bundles performance, security, and cost, and words such as "fast" and "cheaper" have no measure.
 5. Under **Suggested rewrites**, click **Use this** on one rewrite. In the recording the statement becomes: `The new api-gateway can process at least 1000 requests per second while maintaining a latency under 200 milliseconds.`
 6. If you edit the statement after that review, the panel says the statement changed and offers **Review again**.
 7. Set source type **Requirements**, uncertainty **Medium**, impact **Medium**, and quality attributes **Performance** and **Security**.
@@ -341,7 +341,7 @@ No GitHub setup is needed.
 **When nothing happens.**
 - No **Review with AI** button → `coach.enabled` is false, or the backend was not restarted.
 - *"Too many coach reviews"* → the limit is 20 reviews per user every 10 minutes.
-- A timeout (about 20 seconds) shows an error but never blocks saving.
+- *"The coach took too long to answer"* means the model was still writing when the 2 minute limit ended. The error never blocks saving.
 - The fallback suggests nothing for a hypothesis whose statement is already good — rewrites are only proposed when the verdict is *needs work*.
 
 ### Technical plan designer
