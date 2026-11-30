@@ -1,6 +1,6 @@
 {
   "name": "@archhypo/plugin-hypo-stage-backend-agents",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Backstage backend module that adds optional AI agents to the HypoStage plugin.",
   "keywords": [
     "backstage",
@@ -77,6 +77,6 @@
   },
   "configSchema": "config.d.ts",
   "peerDependencies": {
-    "@archhypo/plugin-hypo-stage-backend": "^1.0.0"
+    "@archhypo/plugin-hypo-stage-backend": "^2.0.0"
   }
 }

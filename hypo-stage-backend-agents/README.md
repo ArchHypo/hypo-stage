@@ -24,7 +24,7 @@ This package is a backend **module** of the `hypo-stage` plugin (`pluginId: 'hyp
 
 Leaving the module unregistered, or leaving every feature flag false, does not change hypothesis create, edit, or planning. The job queue starts only when pull-request analysis or an issue flow is enabled.
 
-This package is versioned on its own (currently `1.0.0`). A core HypoStage npm release publishes it only when this version equals the git tag. See [npm publishing](https://github.com/ArchHypo/hypo-stage/blob/main/docs/npm-publishing.md).
+This package is versioned on its own (currently `2.0.0`). A core HypoStage npm release publishes it only when this version equals the git tag. See [npm publishing](https://github.com/ArchHypo/hypo-stage/blob/main/docs/npm-publishing.md).
 
 ## Demo seed
 
