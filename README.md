@@ -424,7 +424,7 @@ A hosted model uses the same `hypoStage.agents` fields with an `apiKey`. [`app-c
 
 ### Use the coach and the plan designer
 
-Recorded example: [hypothesis-coach-and-plan-designer.mp4](docs/agents/examples/hypothesis-coach-and-plan-designer.mp4) (about 2.5 minutes).
+Recorded example: [HypoStage agents: coach a hypothesis, then suggest a technical plan](https://youtu.be/jNYbB6t_-NU) (about 2.5 minutes).
 
 1. Open **Create New Hypothesis**.
 2. Pick a catalog component and paste a statement that is still a requirement, for example `The new gateway will be fast, secure and cheaper to run than the old one`.

@@ -1,6 +1,6 @@
 # HypoStage AI agents
 
-This guide is for the people who run and change the `@archhypo/plugin-hypo-stage-backend-agents` module. It covers each feature, how to try it, and the code those flows live in. The recorded coach and plan-designer session is [hypothesis-coach-and-plan-designer.mp4](./examples/hypothesis-coach-and-plan-designer.mp4).
+This guide is for the people who run and change the `@archhypo/plugin-hypo-stage-backend-agents` module. It covers each feature, how to try it, and the code those flows live in. The recorded coach and plan-designer session is [HypoStage agents: coach a hypothesis, then suggest a technical plan](https://youtu.be/jNYbB6t_-NU).
 
 ## Contents
 
@@ -140,9 +140,7 @@ Nobody clicks, and GitHub does not call in. The Backstage scheduler wakes the mo
 
 This is the same path as the recorded example: the hypothesis coach on create, then the technical plan designer on the hypothesis page. No GitHub webhook is required. You do need PostgreSQL or SQLite, the agents module loaded, and one model with `coach.enabled` and `planner.enabled` set to `true`.
 
-<video controls width="720" src="./examples/hypothesis-coach-and-plan-designer.mp4"></video>
-
-[Open the walkthrough video](./examples/hypothesis-coach-and-plan-designer.mp4) (about 2.5 minutes).
+[Open the walkthrough video](https://youtu.be/jNYbB6t_-NU) (about 2.5 minutes).
 
 ### 1. Turn the two features on
 
