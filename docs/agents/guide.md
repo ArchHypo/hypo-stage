@@ -27,6 +27,7 @@ This guide is for the people who run and change the `@archhypo/plugin-hypo-stage
 - [Data, privacy and credentials](#data-privacy-and-credentials)
 - [Code map](#code-map)
 - [Building blocks](#building-blocks)
+  - [Prompts](#prompts)
 - [Design rules](#design-rules)
 - [Recipes](#recipes)
 - [Testing](#testing)
@@ -723,7 +724,26 @@ const result = await generateStructured({
 
 **Schema conventions** (see `pipeline/schemas.ts`): every key is required and optional values use `.nullable()`, never `.optional()`. This keeps schemas valid for OpenAI strict mode and easier for small local models. Use `.describe()` on fields — the descriptions reach the model. Anthropic, OpenAI and Google pass the schema to the model themselves; for the `ollama` provider (any OpenAI-compatible endpoint: Ollama, vLLM, OpenRouter), `providers/models.ts` also appends the schema to the system prompt (`schemaInPromptMiddleware`), because such servers may enforce `response_format` without showing the schema to the model.
 
-`ARCHHYPO_PRIMER` in `pipeline/prompts.ts` explains ArchHypo concepts in a few lines; start new system prompts from it so every agent shares the same vocabulary.
+### Prompts
+
+Every model call starts from `ARCHHYPO_PRIMER` in `pipeline/prompts.ts`, then adds the system prompt for that feature. The second message is not a fixed prompt. It is the hypothesis, pull request, or issue being reviewed. For Ollama, `schemaInPromptMiddleware` also appends the JSON schema to the system message so the model can see the fields it must fill. Start a new system prompt from the primer so every agent shares the same vocabulary.
+
+The primer says a hypothesis is an uncertain, falsifiable architectural statement, uncertainty is missing information, impact is the cost of changing later, and a technical planning is one of Experiment, Analytics, Spike, Tracer Bullet, Modularization, Trigger, Guideline, or Other.
+
+| Feature | System prompt | What it is told to do |
+|---|---|---|
+| Coach (**Review with AI**, the save check, and the fallback job) | `coach/prompts.ts`, `COACH_SYSTEM_PROMPT` | Review one statement. Say whether it is a hypothesis, a requirement, a risk, or a decision, and whether it is falsifiable. Keep the author's meaning, explain each issue with the ArchHypo concept behind it, and skip rewrites when the statement is already good. Do not set uncertainty or impact. |
+| Plan designer (**Suggest plan with AI**) | `planner/prompts.ts`, `PLANNER_SYSTEM_PROMPT`, plus the action catalogue in `planner/catalogue.ts` | Design 2 to 4 different actions for one hypothesis. Follow the strategy the code already chose from uncertainty and impact. Make the evidence measurable, and do not repeat an existing planning. |
+| Pull-request triage | `pipeline/prompts.ts`, `TRIAGE_SYSTEM_PROMPT` | Pick which open hypotheses a pull request might affect. Use only ids from the list, and return none rather than guess. |
+| Pull-request assessment | `pipeline/prompts.ts`, `ASSESS_SYSTEM_PROMPT` | For one hypothesis, ground every claim in the diff. Suggest a link, planning progress, a reassessment, a new planning, or a status change only when the rules allow it. Completion and status changes require a merged pull request. |
+| Issue triage | `issues/prompts.ts`, `ISSUE_TRIAGE_SYSTEM_PROMPT` | Classify one issue as a bug, improvement, question, or other, name its quality attributes, and select hypotheses it might be evidence about. Most issues match nothing. |
+| Issue assessment | `issues/prompts.ts`, `ISSUE_ASSESS_SYSTEM_PROMPT` | Decide whether that issue supports the hypothesis, contradicts it, or fires one of its Trigger plannings. An issue is a report, not verified evidence. |
+| Plan-issue comment | `issues/planComment.ts`, `COMMENT_SYSTEM` | Compare a human comment only with that planning's Goal and Evidence. Report progress or a reassessment, and nothing else. |
+| Coverage | `uncovered/run.ts`, `DRAFT_SYSTEM_PROMPT` | From several costly issues with no hypothesis, name the theme and draft one falsifiable hypothesis. If the coach is on, that draft is then sent through the coach prompt. |
+
+The plan designer's user message also includes a strategy sentence from `planner/strategy.ts`. Medium uncertainty and medium impact, the seeded gateway hypothesis, gets the balanced strategy: reduce uncertainty and reduce impact within two iterations. High and high is told to act in the first iteration. Low impact is told to postpone with a Trigger.
+
+Copying a planning's title and body onto its GitHub issue does not call a model. That path is plan sync.
 
 ### Checks (guardrails)
 
