@@ -90,7 +90,7 @@ backend.add(import('@archhypo/plugin-hypo-stage-backend'));
 backend.add(import('@archhypo/plugin-hypo-stage-backend-agents'));
 ```
 
-The module reads this plugin's tables and writes only its own `agent_*` tables. People apply suggestions through the REST API below. With the module absent, or with every `hypoStage.agents` flag left at its default `false`, this plugin behaves as it does today. See the [agents user guide](https://github.com/ArchHypo/hypo-stage/blob/main/docs/agents/user-guide.md).
+The module reads this plugin's tables and writes only its own `agent_*` tables. People apply suggestions through the REST API below. With the module absent, or with every `hypoStage.agents` flag left at its default `false`, this plugin behaves as it does today. See the [agents guide](https://github.com/ArchHypo/hypo-stage/blob/main/docs/agents/guide.md).
 
 ### 5. CORS (cross-origin requests)
 

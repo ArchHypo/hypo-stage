@@ -1,12 +1,11 @@
-# HypoStage AI agents — User guide
+# HypoStage AI agents
 
-This guide is for teams that run HypoStage and want the AI agents of the `@archhypo/plugin-hypo-stage-backend-agents` module to help them manage architectural hypotheses with ArchHypo. It explains every feature, what to set up for it, how to try it, and what results to expect.
-
-Looking for how the module works internally or how to extend it? See the [developer guide](./developer-guide.md).
+This guide is for the people who run and change the `@archhypo/plugin-hypo-stage-backend-agents` module. It covers each feature, how to try it, and the code those flows live in. The recorded coach and plan-designer session is [hypothesis-coach-and-plan-designer.mp4](./examples/hypothesis-coach-and-plan-designer.mp4).
 
 ## Contents
 
 - [How the agents work](#how-the-agents-work)
+  - [One module of the same plugin](#one-module-of-the-same-plugin)
   - [Three ways a run starts](#three-ways-a-run-starts)
   - [1. A button in HypoStage](#1-a-button-in-hypostage)
   - [2. A notice from GitHub](#2-a-notice-from-github)
@@ -26,6 +25,12 @@ Looking for how the module works internally or how to extend it? See the [develo
 - [Configuration reference](#configuration-reference)
 - [Troubleshooting](#troubleshooting)
 - [Data, privacy and credentials](#data-privacy-and-credentials)
+- [Code map](#code-map)
+- [Building blocks](#building-blocks)
+- [Design rules](#design-rules)
+- [Recipes](#recipes)
+- [Testing](#testing)
+- [Contribution checklist](#contribution-checklist)
 
 ---
 
@@ -35,7 +40,26 @@ Looking for how the module works internally or how to extend it? See the [develo
 - **Accepting applies the change through the normal HypoStage API**, exactly as if you edited the hypothesis or technical planning yourself. The change is validated and appears in the hypothesis history and evolution chart.
 - **Uncertainty and impact stay with the team.** Agents may propose a reassessment backed by evidence (for example a merged load test), but they never change levels on their own, and the coach and plan designer never assess them at all.
 - **Every agent run is traceable** in the [Agent runs tab](#agent-runs-tab): what the model was shown, what it proposed, and why each proposal was kept or dropped. The tab is rendered only when at least one flow can actually run.
-- **A control is rendered only when that flow can run.** Turning a flag on is not enough. The coach and the plan designer also need a model the backend can call (an API key for Anthropic, OpenAI, or Google; Ollama needs no key). Pull-request analysis, issue triage, plan issues, and coverage also need the PostgreSQL queue, `github.apiToken`, and `github.webhookSecret`. Coverage additionally needs triage to be ready. `GET /api/hypo-stage/agents/health` reports this as `ready`. The buttons and tabs stay off the page while `ready` is false, including when the flag itself is true.
+- **A control is rendered only when that flow can run.** Turning a flag on is not enough. The coach and the plan designer also need a model the backend can call (an API key for Anthropic, OpenAI, or Google; Ollama needs no key). Pull-request analysis, issue triage, plan issues, and coverage also need the PostgreSQL queue, `github.apiToken`, and `github.webhookSecret`. Coverage additionally needs triage to be ready. `GET /api/hypo-stage/agents/health` reports this as `ready`. The buttons and tabs stay off the page while `ready` is false, including when the flag itself is true. That decision is `agentsReadiness` in `config.ts`.
+
+### One module of the same plugin
+
+The agents are a Backstage backend module of the `hypo-stage` plugin (`createBackendModule({ pluginId: 'hypo-stage', moduleId: 'agents' })` in `src/module.ts`). They use the same database and the same `/api/hypo-stage` router. They read `hypothesis`, `technicalPlanning`, and `hypothesisEvents`, and they write only `agent_*` tables, tracked in `knex_migrations_hypo_stage_agents`.
+
+Accepting a suggestion does not write those plugin tables from the agent process. The frontend applies it through the existing REST API (`useApplyAgentSuggestion`), so validation and the evolution chart stay in the original plugin. On a fresh database the plugin tables do not exist yet, because a module starts before its plugin. `module.ts` runs the plugin migrations, then the agents migrations, then the fixture seed.
+
+| Piece | This module | Host plugin |
+|---|---|---|
+| Role | `backend-plugin-module`, `pluginPackage` `@archhypo/plugin-hypo-stage-backend` | `backend-plugin` |
+| Entry | `src/index.ts` re-exports the default from `src/module.ts` | `src/index.ts` re-exports the default from `src/plugin.ts` |
+| HTTP | `src/router.ts`, mounted on the shared `/api/hypo-stage` router | `src/router.ts` |
+| Logic | Feature folders next to the entry (`coach/`, `planner/`, `pipeline/`, `issues/`, `github/`, `store/`) | `src/services/` for the one hypothesis service |
+| Database | `migrations/` at the package root, separate knex table | `migrations/` at the package root |
+| Seed | `migrations/20261125_000006_seed_demo_agent_fixture.js`, applied again on module start | `migrations/20260216_000004_seed_demo_hypotheses.js`, applied again by `yarn seed` |
+| Config | `config.d.ts` at the package root | No config schema |
+| Tests | `*.test.ts` beside the file they cover | Same |
+
+Feature folders stay at `src/`. This module has several flows, not one service, so they are not nested under `services/`.
 
 ### Suggestion lifecycle
 
@@ -52,11 +76,11 @@ When two artifacts report the same thing (for example a PR with `Fixes #12` and 
 
 Every run starts in one of three ways. The module is given different input each time, and a person still decides before a hypothesis or a planning changes. The feature sections below are the details. This is the map.
 
-| Way it starts | What the module is given | Where you see the result |
-|---|---|---|
-| [A button in HypoStage](#1-a-button-in-hypostage) | The statement or hypothesis on the screen | In the form or a dialog, while you wait |
-| [A notice from GitHub](#2-a-notice-from-github) | A webhook that a pull request or issue changed, then the text fetched from GitHub | A pending suggestion on the hypothesis page |
-| [The scheduler](#3-the-scheduler) | Hypotheses nobody coached, or issue themes no hypothesis covers | A rewrite suggestion, or a draft on the Issues report |
+| Way it starts | What the module is given | Where you see the result | Code |
+|---|---|---|---|
+| [A button in HypoStage](#1-a-button-in-hypostage) | The statement or hypothesis on the screen | In the form or a dialog, while you wait | `router.ts` coach and planner routes, in the same request. No pg-boss. The browser applies an accepted action through the HypoStage API |
+| [A notice from GitHub](#2-a-notice-from-github) | A webhook that a pull request or issue changed, then the text fetched from GitHub | A pending suggestion on the hypothesis page | `github/webhook.ts` and `github/events.ts`, then the queue, which writes `agent_suggestions` |
+| [The scheduler](#3-the-scheduler) | Hypotheses nobody coached, or issue themes no hypothesis covers | A rewrite suggestion, or a draft on the Issues report | `module.ts` tasks `hypo-stage-agents-coach-fallback` and `hypo-stage-agents-coverage`, on the Backstage scheduler |
 
 #### 1. A button in HypoStage
 
@@ -73,6 +97,32 @@ The webhook is only a notice, for example "pull request 7 was opened" or "someon
 - **Pull request.** It asks which hypotheses the change might affect, then what it means for each statement and its plannings: link the PR, record progress or completion, reassess uncertainty or impact, add a planning, or change status. A close that did not merge withdraws pending suggestions from that PR. Completion is only offered after a merge.
 - **Human issue.** It may suggest adding the issue URL to a hypothesis, or marking a Trigger as fired. It does not change uncertainty or impact. An issue is a claim, not a measurement. After several related issues it can raise an evidence alert that the team only acknowledges.
 - **Plan issue HypoStage opened.** An edit copies "What to do" and "Expected outcome" back onto that planning. Closing it as completed suggests marking the planning done. A person's comment is compared only with that planning's Goal and Evidence and may suggest progress or a reassessment for that planning. Comments the module posted itself are ignored.
+
+pg-boss starts only when `agentsQueueNeeded` is true: pull-request analysis is on, or some repository has issue triage or plan issues. With every flag off the queue stays idle, including on SQLite unit tests.
+
+```mermaid
+flowchart LR
+  GH[GitHub webhook] -->|HMAC check| R[router.ts]
+  R -->|pull_request and agents.enabled| QP[(pg-boss: analyze-pr)]
+  R -->|issues / issue_comment| E[github/events.ts]
+  E -->|human issue| QI[(pg-boss: issues)]
+  E -->|plan issue| QI
+  QP --> PR[pipeline/run.ts]
+  QI --> T[issues/triage.ts]
+  QI --> S[issues/planSync.ts]
+  QI --> C[issues/planComment.ts]
+  PR --> SUG[(agent_suggestions)]
+  T --> SUG
+  S --> SUG
+  C --> SUG
+  PR --> RUN[(agent_runs + trace)]
+  T --> RUN
+  C --> RUN
+  SUG --> UI[Agent Suggestions card]
+  UI -->|accept| API[HypoStage REST API]
+```
+
+Each handler passes its own `allowedKinds` into the checks. Pull-request analysis may keep a link, planning progress, a reassessment, a new planning, or a status change. Issue triage may keep a link or a status change. A plan-issue comment compares the comment with that planning's Goal and Evidence and may keep only progress or a reassessment. Plan sync does not call a model. It copies title and body text between the planning and the issue.
 
 The coach button and the plan designer button do not wait for a webhook.
 
@@ -222,7 +272,7 @@ hypoStage:
    - Content type: `application/json`
    - Secret: the same value as `hypoStage.github.webhookSecret`
    - Events: **Pull requests**, **Issues**, **Issue comments**
-   - Local testing: forward deliveries with `gh webhook forward` or [smee.io](https://smee.io).
+   - A webhook on GitHub cannot reach `localhost`. For a local backend, post a signed notice yourself, as in [Try the pull-request flow locally](#try-the-pull-request-flow-locally). [smee.io](https://smee.io) is the alternative when the backend is already on the public internet. `gh webhook forward` comes from the `cli/gh-webhook` extension; it is not part of every `gh` install.
 3. **Repositories** — only repositories listed here are analyzed:
 
 ```yaml
@@ -285,6 +335,73 @@ Each feature lists what it does, how to set it up, how to try it, the possible o
 2. Open a PR in the configured repository that adds a load-test script, with a description such as *"Adds a k6 load test driving checkout at 1000 rps on a single server (thresholds: p95 < 200 ms)."*
 3. After a few seconds, open the hypothesis page: the **Agent Suggestions** card shows the suggestions grouped under the PR.
 4. Merge the PR after adding results (e.g. *"Result: 1000 rps sustained, p95 182 ms"*) to see completion and reassessment proposals.
+
+#### Try the pull-request flow locally
+
+The seeded hypotheses are not GitHub repositories, and they do not have to be. A pull request is only a notice. The backend then downloads that pull request with `github.apiToken` and compares its title, description, and diff with the open hypotheses. With no `github.com/project-slug` annotation, every open hypothesis is in scope (`scope: all-open` on the run trace). Any repository you can push to is enough. This path needs PostgreSQL, because the job queue does not start on SQLite.
+
+Add this to the `app-config.yaml` you already use for the coach and the plan designer. Keep the token out of the file. Leave `botLogin` unset when the token is yours.
+
+```yaml
+hypoStage:
+  github:
+    apiToken: ${GITHUB_TOKEN}
+    webhookSecret: local-dev-secret
+  agents:
+    enabled: true
+    repositories:
+      - repository: YOUR_USER/hypo-stage-agent-sandbox
+        model: local
+        issues:
+          triage: true
+```
+
+Create an empty private repository, then restart the backend with the token already on this machine from `gh`:
+
+```bash
+gh repo create YOUR_USER/hypo-stage-agent-sandbox --private --description "Local HypoStage agent webhook sandbox"
+cd hypo-stage-backend
+GITHUB_TOKEN="$(gh auth token)" yarn start
+```
+
+`GET /api/hypo-stage/agents/health` should report `queue: true` and `ready.pullRequests: true`. A narrower token from [fine-grained personal access tokens](https://github.com/settings/personal-access-tokens/new) needs **Pull requests: Read** and **Issues: Read** on that one repository.
+
+The repository is empty, so put one commit on `main`, then open a pull request whose description repeats a hypothesis you already have. The seeded api-gateway statement is a reliable match. Replace `YOUR_USER` in every command:
+
+```bash
+gh api --method PUT repos/YOUR_USER/hypo-stage-agent-sandbox/contents/README.md \
+  -f message='Initial commit' \
+  -f content="$(printf '%s' 'Sandbox for a local HypoStage webhook test.' | base64 | tr -d '\n')"
+
+SHA=$(gh api repos/YOUR_USER/hypo-stage-agent-sandbox/git/ref/heads/main --jq .object.sha)
+gh api --method POST repos/YOUR_USER/hypo-stage-agent-sandbox/git/refs \
+  -f ref='refs/heads/load-test' -f sha="$SHA"
+
+gh api --method PUT repos/YOUR_USER/hypo-stage-agent-sandbox/contents/load-test.txt \
+  -f message='Add a gateway load test placeholder' \
+  -f content="$(printf '%s' 'k6 placeholder for 1000 rps and p95 under 200 ms.' | base64 | tr -d '\n')" \
+  -f branch='load-test'
+
+gh pr create --repo YOUR_USER/hypo-stage-agent-sandbox \
+  --base main --head load-test \
+  --title "Load test the api-gateway" \
+  --body "Adds a k6 load test for the api-gateway: 1000 requests per second, p95 under 200 milliseconds."
+```
+
+GitHub cannot call `localhost`. Sign a notice for pull request 1 and post it to the backend you just started. The notice does not contain the diff. The backend downloads pull request 1 with the token.
+
+```bash
+BODY='{"action":"opened","number":1,"pull_request":{"number":1,"html_url":"https://github.com/YOUR_USER/hypo-stage-agent-sandbox/pull/1","draft":false,"merged":false,"head":{"sha":"abc"}},"repository":{"full_name":"YOUR_USER/hypo-stage-agent-sandbox"}}'
+SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "local-dev-secret" | awk '{print $2}')
+curl -s -D- http://localhost:7007/api/hypo-stage/webhooks/github \
+  -H "Content-Type: application/json" \
+  -H "X-GitHub-Event: pull_request" \
+  -H "X-Hub-Signature-256: sha256=$SIG" \
+  -H "X-GitHub-Delivery: local-test-1" \
+  -d "$BODY"
+```
+
+`202` means the job was queued. A local 7B model often needs a few minutes for triage and assessment. Open `/hypo-stage?tab=agent-runs`, then the hypothesis page. Suggestions land on the **Agent Suggestions** card. `401` means the HMAC secret is not `local-dev-secret`. `202` with `repository not configured` means `repositories[].repository` is not `YOUR_USER/hypo-stage-agent-sandbox`. A finished run with no suggestions is in the trace: `candidates=0` means the model did not link this pull request to a hypothesis.
 
 **Possible outcomes.**
 
@@ -542,3 +659,263 @@ All keys are under `hypoStage`. Booleans accept `true/false`, `yes/no`, `on/off`
 - **What is sent to model providers:** PR titles, descriptions and diffs; issue titles, bodies and comments; hypothesis statements and technical plannings. For sensitive repositories, use a local Ollama model or a provider your organisation approves.
 - **Who sees agent output:** any signed-in Backstage user can see suggestions, run traces and the issues report, including summaries of private repositories.
 - **Credentials:** all GitHub calls use the single configured token, so issues opened from HypoStage appear as authored by that account. For production, use a dedicated bot account or a GitHub App with only the permissions listed above.
+
+---
+
+## Code map
+
+Backend (`hypo-stage-backend-agents/src`):
+
+| Path | Responsibility |
+|---|---|
+| `module.ts` | Module registration: services, migrations, pg-boss, workers, scheduled jobs, routes, auth policy. A Backstage module uses `module.ts`; the host plugin keeps `plugin.ts` |
+| `config.ts` / `../config.d.ts` | Reads and validates `hypoStage.*` config into `AgentsConfig` with defaults |
+| `router.ts` | All HTTP routes: webhook, suggestions, runs, coach, planner, plan issues, coverage, report |
+| `domain/archhypo.ts` | ArchHypo vocabulary (levels, statuses, action types, quality attributes) and record types |
+| `providers/models.ts` | Model registry: config model key → AI SDK `LanguageModel` |
+| `github/client.ts` | GitHub REST client (PRs, files, issues, comments, timeline, create/close issue) |
+| `github/webhook.ts` | Signature verification and pull request event normalization/decisions |
+| `github/events.ts` | Issue event routing: triage vs plan sync vs plan comment vs ignore |
+| `queue/` | pg-boss setup (`boss.ts`) and job enqueueing/dispatch (`worker.ts`) |
+| `pipeline/` | PR analysis: context loading, triage, assessment, checks, prompts, schemas, `generateStructured` |
+| `coach/` | Hypothesis coach: review, schemas, prompts, checks, fallback job |
+| `planner/` | Technical plan designer: strategy profiles, catalogue, prompts, checks |
+| `issues/` | Issue triage, plan issues (create), plan sync, plan comments |
+| `uncovered/` | Coverage job (uncovered themes) and findings listing |
+| `reports/` | Issues report (JSON and Markdown) |
+| `store/` | Data access for every `agent_*` table |
+| `__testUtils__/` | Test fixtures (SQLite database, config, scripted models) |
+
+Frontend (`hypo-stage/src`):
+
+| Path | Responsibility |
+|---|---|
+| `api/HypoStageApi.ts` / `HypoStageMockApi.ts` | API client methods and types for every agent route; the mock (demo) disables agent features |
+| `hooks/useAgentsStatus.ts` | Reads `/agents/health` to show or hide agent features |
+| `hooks/useApplyAgentSuggestion.ts` | Applies accepted suggestions through the HypoStage API |
+| `pages/HypothesisPage/components/AgentSuggestionsCard.tsx` | Suggestion review UI |
+| `components/AgentRuns/`, `components/IssuesReport/` | Home page tabs |
+| `components/coach/`, `components/planner/`, `components/planIssues/` | Coach panel, plan designer dialog, plan issue control |
+
+---
+
+## Building blocks
+
+Reuse these rather than writing new plumbing.
+
+### Models and structured output
+
+```ts
+import { createModelRegistry } from '../providers/models';
+import { findModel } from '../config';
+import { generateStructured } from '../pipeline/llm';
+
+const modelDef = findModel(config, config.defaultModel!);
+const result = await generateStructured({
+  model: models.resolve(modelDef),
+  schema: MyOutputSchema,          // zod schema
+  system: MY_SYSTEM_PROMPT,
+  prompt: buildMyPrompt(input),
+  step: 'my-step',                 // name shown in the run trace
+  trace: trace.steps,              // duration and token usage are appended
+  timeoutMs: 30_000,               // optional (default 120 s)
+  maxRetries: 0,                   // optional; 0 for user-facing calls
+});
+```
+
+**Schema conventions** (see `pipeline/schemas.ts`): every key is required and optional values use `.nullable()`, never `.optional()`. This keeps schemas valid for OpenAI strict mode and easier for small local models. Use `.describe()` on fields — the descriptions reach the model. Anthropic, OpenAI and Google pass the schema to the model themselves; for the `ollama` provider (any OpenAI-compatible endpoint: Ollama, vLLM, OpenRouter), `providers/models.ts` also appends the schema to the system prompt (`schemaInPromptMiddleware`), because such servers may enforce `response_format` without showing the schema to the model.
+
+`ARCHHYPO_PRIMER` in `pipeline/prompts.ts` explains ArchHypo concepts in a few lines; start new system prompts from it so every agent shares the same vocabulary.
+
+### Checks (guardrails)
+
+The model **proposes**, deterministic code **decides**. Every flow has a checks function (`pipeline/guardrails.ts`, `coach/guardrails.ts`, `planner/guardrails.ts`, `issues/guardrails.ts`) that:
+
+- drops invented ids and values the HypoStage API would reject (enums, text limits, dates);
+- enforces flow rules (e.g. *completes* only for merged PRs, reassessments only anchored on a planning);
+- records **why** each proposal was dropped (`DroppedProposal`), which the Agent runs tab displays.
+
+### Suggestions
+
+`store/suggestions.ts`:
+
+- `SuggestionKind`: `link`, `reassessment`, `planning_progress`, `new_planning`, `status_change`, `rewrite`, `evidence_alert`.
+- `upsertPendingSuggestion(knex, { runId, source }, suggestion)` — idempotent insert: at most one pending suggestion per *(hypothesis, planning, kind)* (plus the URL for links, the evidence type for alerts, the status for status changes); new artifacts are appended to `sources`.
+- `completedPlanningIds` / `isPlanningCompleted` — never propose completing a planning that was already completed.
+- `supersedePending`, `supersedeFromSource` — withdraw outdated suggestions.
+
+### Runs and traces
+
+`store/runs.ts`: wrap each agent execution in `startRun({ ..., handler, origin, artifactKind })` and `finishRun(knex, runId, { status, trace })`. Push a step into `trace.steps` for every phase with `details` you want visible; the [Agent runs tab](#agent-runs-tab) renders them. Add new handler names to `RunHandler` and to the frontend label map in `components/AgentRuns/AgentRunsTab.tsx`.
+
+### Queues
+
+`queue/worker.ts` uses pg-boss through the plugin's own database (`queue/boss.ts`):
+
+- `singletonKey` deduplicates jobs (e.g. one PR analysis per commit);
+- `startAfter` debounces (issue jobs wait `issues.debounceSeconds`, and later events in that window are dropped);
+- retries with backoff; a failed run is recorded before rethrowing so pg-boss can retry.
+
+pg-boss requires PostgreSQL; on SQLite the webhook answers 503 and only synchronous features work.
+
+### Other helpers
+
+- `pipeline/context.ts`: `loadHypotheses`/`loadOpenHypotheses` (hypotheses with plannings and recent events), `scopeHypotheses` (catalog scoping), `buildDiffDigest` (size-bounded diff).
+- `github/events.ts`: `PLAN_MARKER_PATTERN`, `AUTOMATED_MARKER` for artifacts HypoStage writes.
+- `store/dates.ts`: `toIso` normalizes timestamps from PostgreSQL and SQLite.
+
+---
+
+## Design rules
+
+1. **Human in the loop.** Agents never change hypotheses or plannings directly; they create suggestions.
+2. **Never write the plugin's tables.** Read them; change them only through the plugin's API from the frontend.
+3. **No loops.** Only human-originated artifacts count as evidence. Artifacts HypoStage creates (plan issues, its own comments) carry a marker and only *sync* the plan they mirror. Each handler passes an explicit `allowedKinds` list to the checks.
+4. **Deterministic first.** If something can be decided without the model (a closed issue, a `Fixes #N` link, a strategy from levels), decide it in code.
+5. **Explainable.** Record dropped proposals and their reasons in the trace.
+6. **Off by default.** New features get a config flag defaulting to `false`, exposed in `/agents/health` when the UI depends on it. The frontend renders a control only when `ready` is true for that flow (`agentsReadiness` in `config.ts`): the flag, a callable model, and for GitHub flows the queue plus a token and webhook secret. Do not show a button from the flag alone.
+7. **Migrations are append-only.** Add a new file in `migrations/`; never edit one that may have run.
+
+---
+
+## Recipes
+
+Each recipe lists the files to touch, a sketch based on existing code, and how to test it.
+
+### 1. Add a suggestion kind
+
+Example: `adr_link` — propose linking an architecture decision record.
+
+1. **Backend kind** — add it to `SUGGESTION_KINDS` in `store/suggestions.ts`; if needed, add an identity rule in `suggestionIdentity`.
+2. **Producer** — emit it from a checks function with a typed `payload`, and add it to the `allowedKinds` of the handlers that may produce it.
+3. **Frontend type** — add a variant to the `AgentSuggestion` union in `api/HypoStageApi.ts`.
+4. **Rendering** — label and details in `AgentSuggestionsCard.tsx` (`KIND_LABELS`, `SuggestionDetails`).
+5. **Applying** — a `case` in `applyAgentSuggestion` (`hooks/useApplyAgentSuggestion.ts`) calling the existing HypoStage API; make it idempotent.
+6. **Tests** — the checks test, `useApplyAgentSuggestion.test.ts`, `AgentSuggestionsCard.test.tsx`.
+
+### 2. React to a new GitHub event
+
+Example: analyze `release` events to summarize which hypotheses a release touched.
+
+1. **Route** — in the webhook handler of `router.ts`, branch on `x-github-event` like `issues` does, verify the repository is configured, and enqueue a job.
+2. **Job** — add a queue (or a new `handler` value on the issues queue) in `queue/worker.ts` with a `singletonKey`.
+3. **Handler** — a new file (e.g. `releases/run.ts`) that calls `startRun({ handler: 'release_summary', ... })`, loads context, calls `generateStructured`, applies checks and stores suggestions with `upsertPendingSuggestion`.
+4. **Webhook** — tell users to subscribe the event; document it in this guide.
+5. **Tests** — route test with a signed payload (see `router.test.ts`), handler test with `scriptedModel`.
+
+### 3. Add a recurring job
+
+Use the Backstage scheduler like the coach fallback and coverage jobs in `module.ts`:
+
+```ts
+if (config.digest.enabled) {
+  await scheduler.scheduleTask({
+    id: 'hypo-stage-agents-weekly-digest',
+    frequency: { cron: '0 8 * * MON' },   // or { hours: 24 }
+    timeout: { minutes: 10 },
+    initialDelay: { minutes: 2 },
+    scope: 'global',                       // one instance across replicas
+    fn: async () => runWeeklyDigest({ knex, logger, config, models }),
+  });
+}
+```
+
+Ideas that fit ArchHypo:
+
+- **Review digest** — hypotheses with high uncertainty and impact and no planning, plannings past their target date, pending suggestions older than N days.
+- **Stale hypotheses** — no events or evidence for a long time; suggest re-evaluation.
+- **Redundancy finder** — compare statements (embeddings from OpenAI/Google/Ollama; Anthropic has no embeddings API) and propose merges.
+
+Keep jobs idempotent (store what was already processed, as the coach fallback does with `agent_hypothesis_reviews`) and bounded (`maxPerRun`).
+
+### 4. Use other Backstage plugins and services
+
+Declare dependencies in `module.ts` `deps` and pass them to your code:
+
+| Service | Use for |
+|---|---|
+| `catalogServiceRef` (already used) | Richer context: component owners, systems, APIs, dependencies (`getEntitiesByRefs`, `getEntityByRef`); see `describeComponents` in `module.ts` |
+| `coreServices.urlReader` | Read files from configured integrations (ADRs, TechDocs sources, `catalog-info.yaml`) using `readUrl` / `readTree` |
+| Notifications (`notificationService` from `@backstage/plugin-notifications-node`) | Notify hypothesis owners about evidence alerts, fired triggers or completed plans |
+| Permissions (`coreServices.permissions`) | Filter suggestions, runs and reports to what the viewer may see |
+| Search (`@backstage/plugin-search-backend-node`) | Index hypotheses and suggestions, or find related documentation for prompts |
+| `coreServices.auth` (already used) | Service credentials for calling other plugins |
+
+Add the package to `package.json` dependencies, keep the feature behind a config flag, and degrade gracefully when the service is not installed (catch and log, as `describeComponents` does).
+
+### 5. Read a codebase beyond the PR diff
+
+PR analysis only sees the diff. To give agents more of the codebase:
+
+- **GitHub API** — extend `github/client.ts` with `getContents(repo, path, ref)` (`GET /repos/{owner}/{repo}/contents/{path}`) or the trees API for directory listings.
+- **`urlReader.readTree`** — fetch a directory (e.g. `docs/adr/`) through Backstage integrations, with caching and auth handled for you.
+- **Bound the context** like `buildDiffDigest`: filter by file type, cap per file and in total using the model's `maxInputChars`, and record what was truncated in the trace.
+- **Select before reading** — first ask the model (or a heuristic: changed paths, component boundaries) which files matter, then load only those. This keeps cost predictable and works with small models.
+
+### 6. Tool calling and MCP
+
+All flows today are fixed pipelines, which work with every model, including small local ones. Two ways to add more autonomy:
+
+- **MCP as data access (recommended first)** — `@ai-sdk/mcp` (the release line matching AI SDK v6) provides `createMCPClient` with HTTP/SSE and stdio transports. Call its tools **from code** to fetch data (e.g. Jira tickets through an Atlassian MCP server) and pass the text to the existing pipeline. Keep an allow-list of read-only tools.
+- **An optional tool-loop step** for capable models — give the model read-only tools (fetch a file, search issues) in an "investigate" step, enabled per model in config. Never expose write tools to the model; writes stay in code behind human approval.
+
+Event-driven features still need webhooks or polling: MCP is pull-based.
+
+### 7. Add a model provider
+
+1. Install the AI SDK provider package matching AI SDK v6 (same `@ai-sdk/provider` major).
+2. Add the name to `PROVIDERS` in `config.ts` and to the `provider` union in `config.d.ts`.
+3. Add a `case` to `createProvider` in `providers/models.ts`.
+4. Check that the provider supports structured output with `Output.object`; if it enforces the schema without showing it to the model, wrap its models with `schemaInPromptMiddleware`. Extend `providers/models.test.ts`.
+
+### 8. Add a frontend view
+
+1. Add the route in `router.ts` (authenticate with `httpAuth.credentials`).
+2. Add the method and types to `HypoStageApi.ts`, and a stub to `HypoStageMockApi.ts` (the demo must keep working without agents).
+3. Expose a flag in `/agents/health` and read it with `useAgentsStatus`, so the UI hides the view when the feature is off.
+4. Follow the existing patterns: a card on the hypothesis page (`AgentSuggestionsCard`), a dialog (`PlanDesignerDialog`), or a home page tab (`HomePage.tsx` + `components/AgentRuns`).
+
+---
+
+## Testing
+
+Backend (`hypo-stage-backend-agents`, `yarn backstage-cli package test`):
+
+- `__testUtils__/fixtures.ts`:
+  - `createTestDatabase()` — in-memory SQLite with the HypoStage plugin migrations and the agents migrations;
+  - `testConfig(overrides)` — a complete `AgentsConfig`;
+  - `insertHypothesis`, `insertPlanning`, `issueDetails` — data builders;
+  - `scriptedModel((system, prompt) => output)` — a `MockLanguageModelV3` that answers each call with a JSON object chosen from the system prompt.
+- Router tests use `supertest` with `mockServices.httpAuth` and `mockCredentials` from `@backstage/backend-test-utils`.
+- `module.test.ts` boots the module with `startTestBackend`, including a boot where every flag is off and no provider key is set.
+- `seed.test.ts` checks the fixture seed: it stays empty under `NODE_ENV=test`, inserts one pending suggestion once the walkthrough hypothesis exists, and does not insert a second row.
+- `hypo-stage-backend/src/plugin.test.ts` boots the HypoStage plugin **without** this module and lists hypotheses. That is the check that the core plugin still works when agents are not installed.
+
+Frontend (`hypo-stage`): components are tested with `renderInTestApp` and `TestApiProvider`, mocking only the API methods the component calls.
+
+Before opening a PR, run `make check` (build, tests and lint for every workspace).
+
+**Docker Postgres.** Unit tests use SQLite. To run the same migrations and seeds against PostgreSQL, start the Compose database and seed it from the repo root:
+
+```bash
+make start-dependencies
+make seed-standalone
+```
+
+`make seed-standalone` creates `backstage_plugin_hypo_stage`, migrates both packages, applies both seeds, and exits with an error if the walkthrough hypothesis or the fixture suggestion is missing. Confirm with the `docker exec` queries in the root README under [Running with Docker](../../README.md#-running-with-docker). `make reset-agents-db` drops only the agents tables so the next `make seed-standalone` replays those migrations. If something else already listens on port 5432, change the Compose host port and `backend.database.connection.port` together.
+
+CI and the npm publish workflow run that same `yarn seed` check against their PostgreSQL service after build, test, and lint. Unit tests stay on SQLite and do not insert the fixture.
+
+---
+
+## Contribution checklist
+
+- [ ] Config keys in `config.d.ts` and `readAgentsConfig`, **off by default**, exposed in `/agents/health` if the UI needs them
+- [ ] A new migration for new tables or columns (never edit existing ones)
+- [ ] Model output goes through checks; dropped proposals record a reason
+- [ ] Runs recorded with `startRun`/`finishRun` and meaningful trace steps
+- [ ] Suggestions stored with `upsertPendingSuggestion` and a correct `allowedKinds` list
+- [ ] No writes to the HypoStage plugin's tables; no loops through artifacts HypoStage creates
+- [ ] Tests for checks, handler and routes; frontend tests for new UI
+- [ ] A section in this guide (what it does, set up, try it, outcomes, when nothing happens)
+- [ ] `make check` passes

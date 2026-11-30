@@ -135,7 +135,7 @@ Monorepo (Yarn workspaces):
 | `hypo-stage/` | `@archhypo/plugin-hypo-stage` | Frontend: UI, pages, catalog tab, API client |
 | `hypo-stage-backend/` | `@archhypo/plugin-hypo-stage-backend` | Backend: REST API, database, HypothesisService |
 | `hypo-stage-backend-agents/` | `@archhypo/plugin-hypo-stage-backend-agents` | Backend module: AI agents (PR and issue analysis, coach, plan designer, coverage, report) — see [docs/agents](docs/agents/) |
-| `docs/agents/` | — | [User guide](docs/agents/user-guide.md) and [developer guide](docs/agents/developer-guide.md) for the AI agents |
+| `docs/agents/` | — | [Agents guide](docs/agents/guide.md): each flow, how to try it, and the code behind it |
 | `tsconfig.json` | — | Root TypeScript config (required for prepack / NPM publishing) |
 | `docs/images/` | — | Illustrative asset for the root README (`hypo-stage-demo.gif`). |
 | `docs/backstage-directory/` | — | Materials for [Backstage Plugin Directory](#-backstage-plugin-directory) submission |
@@ -333,7 +333,7 @@ Buttons and tabs stay off the page until that flow can run. `GET /api/hypo-stage
 
 ### Three ways a run starts
 
-The module only runs when one of these happens. The [user guide](docs/agents/user-guide.md#three-ways-a-run-starts) walks through what it does with the input in each case.
+The module only runs when one of these happens. The [agents guide](docs/agents/guide.md#three-ways-a-run-starts) walks through what it does with the input in each case.
 
 | Way it starts | What it is given | What you see |
 |---|---|---|
@@ -442,6 +442,8 @@ These stay off until you set a token, a webhook, and the repositories to watch.
 3. Webhook URL: `https://<your-backend>/api/hypo-stage/webhooks/github`, content type JSON, events **Pull requests**, **Issues**, and **Issue comments**.
 4. List each `owner/repo` under `hypoStage.agents.repositories`.
 
+The seeded hypotheses do not need to be real repositories. A local trial uses any empty repository you own, `gh auth token`, and a signed notice posted to `localhost`, because GitHub cannot call your machine. The commands are in [Try the pull-request flow locally](docs/agents/guide.md#try-the-pull-request-flow-locally).
+
 | Flag | What you do in the product |
 |---|---|
 | `agents.enabled: true` | Merged and open pull requests become suggestions: link, planning progress, reassessment, new planning, or status change |
@@ -457,8 +459,7 @@ The **Agent runs** tab lists each run and why proposals were kept or dropped. It
 
 ### Where to read more
 
-- **[User guide](docs/agents/user-guide.md)** — each feature: setup, a way to try it, outcomes, troubleshooting, and the configuration reference.
-- **[Developer guide](docs/agents/developer-guide.md)** — module boundaries, checks, and recipes for a new suggestion kind, event, job, or provider.
+- **[Agents guide](docs/agents/guide.md)** — each feature, how to try it, the configuration reference, and the code for a new suggestion kind, event, job, or provider.
 - **[Package README](hypo-stage-backend-agents/README.md)** — install snippet and the smallest config.
 
 ---

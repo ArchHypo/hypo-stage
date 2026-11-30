@@ -16,7 +16,7 @@ This backend module adds agents that read pull requests and issues as evidence, 
 | **Coverage** | Finds recurring, costly issue themes no hypothesis covers and drafts hypotheses for them |
 | **Issues report** | Maintenance report of issues and plan activities, with a Markdown export |
 
-A run starts in one of three ways: a **Review with AI** or **Suggest plan with AI** click, a GitHub webhook after a pull request or issue changes, or a scheduled pass over hypotheses that were never coached and over issue themes no hypothesis covers. The [user guide](https://github.com/ArchHypo/hypo-stage/blob/main/docs/agents/user-guide.md#three-ways-a-run-starts) says what the module does with the input in each case. Every run is stored with a trace. The **Agent runs** tab shows that trace once at least one flow can run.
+A run starts in one of three ways: a **Review with AI** or **Suggest plan with AI** click, a GitHub webhook after a pull request or issue changes, or a scheduled pass over hypotheses that were never coached and over issue themes no hypothesis covers. The [agents guide](https://github.com/ArchHypo/hypo-stage/blob/main/docs/agents/guide.md#three-ways-a-run-starts) says what the module does with the input in each case. Every run is stored with a trace. The **Agent runs** tab shows that trace once at least one flow can run.
 
 ## How it fits
 
@@ -88,12 +88,11 @@ Download that model and leave Ollama running before either button. `ollama pull 
 2. Open the hypothesis → **Technical Planning** → **Suggest plan with AI** → **Add** an action.
 3. For GitHub, set `github.apiToken`, `github.webhookSecret`, and `agents.repositories`, then enable `agents.enabled` and/or `issues.triage` / `issues.planIssues`. Pending results show on the hypothesis **Agent Suggestions** card. Traces show on **Agent runs** once a feature is on.
 
-The committed `app-config.example.yaml` is this Ollama setup: coach and planner on, pull-request analysis off. The public demo does not call a model. A recorded coach and plan-designer session is in the user guide.
+The committed `app-config.example.yaml` is this Ollama setup: coach and planner on, pull-request analysis off. The public demo does not call a model. A recorded coach and plan-designer session is in the agents guide.
 
 ## Documentation
 
-- [User guide](https://github.com/ArchHypo/hypo-stage/blob/main/docs/agents/user-guide.md) — how each feature works, setup, how to try it and what to expect
-- [Developer guide](https://github.com/ArchHypo/hypo-stage/blob/main/docs/agents/developer-guide.md) — architecture, building blocks and recipes for new agentic features
+- [Agents guide](https://github.com/ArchHypo/hypo-stage/blob/main/docs/agents/guide.md) — how each feature works, how to try it, and how the code is extended
 
 ## License
 
