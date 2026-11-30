@@ -1,6 +1,6 @@
 {
   "name": "@archhypo/plugin-hypo-stage-backend",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "description": "Backstage backend plugin for HypoStage: REST API, database migrations, and hypothesis services.",
   "keywords": [
     "backstage",
@@ -59,7 +59,7 @@
     "zod": "^3.22.4"
   },
   "devDependencies": {
-    "@archhypo/plugin-hypo-stage-backend-agents": "^1.0.0",
+    "@archhypo/plugin-hypo-stage-backend-agents": "^2.0.0",
     "@backstage/backend-test-utils": "^1.4.0",
     "@backstage/cli": "^0.32.0",
     "@backstage/config-loader": "^1.10.0",

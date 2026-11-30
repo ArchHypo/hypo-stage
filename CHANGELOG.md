@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-29
+
 ### Added
 
 - **AI agents module** (`@archhypo/plugin-hypo-stage-backend-agents`): optional coach, plan designer, pull-request and issue flows, coverage, and an issues report. Every feature stays off until configured. The public demo does not call a paid model; starting the module (and `make seed-standalone`) seeds the walkthrough hypothesis and one fixture suggestion. The agents package is versioned separately from the frontend and backend packages. The root README, package READMEs, and [docs/agents](docs/agents/guide.md) describe how to enable it and how a suggestion is applied. The npm publish workflow ships that package only when its version equals the release tag.
@@ -17,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Dashboard stats:** `GET /hypotheses/stats` ignores `sinceDays`, so a leftover query cannot hide hypotheses that are still on the list. **Breaking** for clients that passed `sinceDays` or read `inLast30Days`. Release this as 2.0.0.
+- **Dashboard stats:** `GET /hypotheses/stats` ignores `sinceDays`, so a leftover query cannot hide hypotheses that are still on the list. **Breaking** for clients that passed `sinceDays` or read `inLast30Days`.
 
 ### Removed
 

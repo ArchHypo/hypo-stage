@@ -29,7 +29,7 @@ A **demo with seed data** is available for a quick overview: [https://hypo-stage
 
 ## 📌 Current release, Backstage, and community
 
-**Npm:** **`@archhypo/plugin-hypo-stage@1.0.1`** and **`@archhypo/plugin-hypo-stage-backend@1.0.1`** — the **1.x** line (see [CHANGELOG.md](CHANGELOG.md)). Treat this as the **stable baseline** for Backstage adopters: SemVer applies from `1.0.0` onward (breaking changes would bump **major**). The optional agents package, `@archhypo/plugin-hypo-stage-backend-agents`, is versioned on its own and is not part of that 1.0.1 pair.
+**Npm:** **`@archhypo/plugin-hypo-stage@2.0.0`**, **`@archhypo/plugin-hypo-stage-backend@2.0.0`**, and the optional **`@archhypo/plugin-hypo-stage-backend-agents@2.0.0`** (see [CHANGELOG.md](CHANGELOG.md)). SemVer applies from `1.0.0` onward. `2.0.0` drops `inLast30Days` from the stats response. The agents package stays optional and publishes only when its version equals the release tag.
 
 **Backstage:** HypoStage is a normal Backstage **frontend + backend** plugin pair. Install both packages at the **same version**, wire routes and the backend plugin, and configure a database as in [Installation](#installation). The [AI agents](#-ai-agents) module is a separate backend module you add only when you want it. Keep your app on a [maintained Backstage release](https://github.com/backstage/backstage/releases) and Node.js **22.x** (see [Prerequisites](#-prerequisites)).
 
@@ -203,11 +203,11 @@ Use these steps to add HypoStage to an existing Backstage application (Backstage
 
 ### Step 0: Add the plugin packages
 
-**Option A — From NPM** (recommended; use **matching** versions, e.g. **1.0.1**):
+**Option A — From NPM** (recommended; use **matching** versions, e.g. **2.0.0**):
 
 ```bash
-yarn --cwd packages/app add @archhypo/plugin-hypo-stage@^1.0.1
-yarn --cwd packages/backend add @archhypo/plugin-hypo-stage-backend@^1.0.1
+yarn --cwd packages/app add @archhypo/plugin-hypo-stage@^2.0.0
+yarn --cwd packages/backend add @archhypo/plugin-hypo-stage-backend@^2.0.0
 ```
 
 **Option B — From source** (clone and copy into your app’s `plugins/` directory):

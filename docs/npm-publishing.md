@@ -61,7 +61,7 @@ The agents module (`@archhypo/plugin-hypo-stage-backend-agents`, directory `hypo
 | Core only | Frontend and backend = tag. Leave `hypo-stage-backend-agents/package.json` unchanged | Frontend and backend. The agents step prints a skip and exits 0 |
 | Core and agents | All three packages = tag | Frontend, backend, and `@archhypo/plugin-hypo-stage-backend-agents` |
 
-Agents cannot ship on its own tag. The workflow still requires the frontend and backend to equal the tag, so the agents version has to move to that same number. Today the core packages are `1.0.1` and the agents package is `1.0.0`. Tagging `v1.0.0` to publish that `1.0.0` would fail the core version check. The first agents publish rides the next core release: set all three to the new version (for example `1.1.0`) and tag `v1.1.0`.
+Agents cannot ship on its own tag. The workflow still requires the frontend and backend to equal the tag, so the agents version has to move to that same number. `2.0.0` publishes all three. A later core-only tag leaves the agents version at `2.0.0` and the workflow skips it. Tagging an old agents-only number fails the core version check.
 
 #### Why a core-only tag skips agents instead of failing
 
