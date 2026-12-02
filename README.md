@@ -510,7 +510,7 @@ To confirm everything works:
 
 ## 🔄 CI (GitHub Actions)
 
-On pull requests and pushes to `main`/`master`, the workflow runs the same validation as [Validating usage](#validating-usage): **install** (frozen lockfile), **build** (type-check + Backstage CLI build for the frontend, backend, and agents module), **lint**, and **test** for every workspace. It then runs the plugin and agents migrations and both demo seeds against a PostgreSQL 16 service, and fails if the fixture suggestion is missing. The publish workflow runs that same database check before it publishes. Configuration: [.github/workflows/ci.yml](.github/workflows/ci.yml) and [.github/workflows/publish-npm.yml](.github/workflows/publish-npm.yml).
+On pull requests and pushes to `main`/`master`, the workflow runs on every change, including a docs-only pull request. It runs the same validation as [Validating usage](#validating-usage): **install** (frozen lockfile), **build** (type-check + Backstage CLI build for the frontend, backend, and agents module), **lint**, and **test** for every workspace. It then runs the plugin and agents migrations and both demo seeds against a PostgreSQL 16 service, and fails if the fixture suggestion is missing. The publish workflow runs that same database check before it publishes. Configuration: [.github/workflows/ci.yml](.github/workflows/ci.yml) and [.github/workflows/publish-npm.yml](.github/workflows/publish-npm.yml).
 
 ---
 
